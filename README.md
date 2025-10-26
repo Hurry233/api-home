@@ -1,4 +1,4 @@
-# New API Homepage
+# New API Homepage2
 
 A lightweight React 18 single-page application showcasing the **New API** unified LLM gateway. The project is powered by Vite, Tailwind CSS, and Semi UI components and is ready to deploy to Vercel out of the box.
 

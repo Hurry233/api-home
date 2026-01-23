@@ -1,57 +1,38 @@
-/*
-Copyright (C) 2025 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
-
-import React, { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
-  Typography,
   Input,
-  ScrollList,
   ScrollItem,
+  ScrollList,
+  Typography,
 } from '@douyinfe/semi-ui';
 import {
+  IconCopy,
+  IconFile,
   IconGithubLogo,
   IconPlay,
-  IconFile,
-  IconCopy,
 } from '@douyinfe/semi-icons';
 import {
+  AzureAI,
+  Claude,
+  Cohere,
+  DeepSeek,
+  Gemini,
+  Grok,
+  Hunyuan,
+  Midjourney,
+  Minimax,
   Moonshot,
   OpenAI,
+  Qwen,
+  Qingyan,
+  Spark,
+  Suno,
+  Volcengine,
+  Wenxin,
+  Xinference,
   XAI,
   Zhipu,
-  Volcengine,
-  Cohere,
-  Claude,
-  Gemini,
-  Suno,
-  Minimax,
-  Wenxin,
-  Spark,
-  Qingyan,
-  DeepSeek,
-  Qwen,
-  Midjourney,
-  Grok,
-  AzureAI,
-  Hunyuan,
-  Xinference,
 } from '@lobehub/icons';
 
 const { Text } = Typography;
@@ -72,42 +53,161 @@ const API_ENDPOINTS = [
 ];
 
 const DOCS_LINK = 'https://github.com/QuantumNous/new-api#documentation';
-const PRIMARY_ACTION_LINK = 'https://github.com/QuantumNous/new-api/releases/latest';
+const PRIMARY_ACTION_LINK =
+  'https://github.com/QuantumNous/new-api/releases/latest';
 const GITHUB_LINK = 'https://github.com/QuantumNous/new-api';
 
-const resolveInitialLanguage = () => {
+const FALLBACK_BASE_URL = 'https://api.example.com';
+const ROTATION_INTERVAL = 3000;
+const COPY_STATUS_RESET_DELAY = 2000;
+
+const COPY_MESSAGES = {
+  en: {
+    success: 'Copied to clipboard',
+    error: 'Failed to copy. Please try again.',
+  },
+  zh: {
+    success: '已复制到剪贴板',
+    error: '复制失败，请重试',
+  },
+};
+
+const TEXT_CONTENT = {
+  en: {
+    subtitle:
+      'Better pricing and stability—simply replace your model base URL with:',
+    providers: 'Supports a wide range of AI providers',
+  },
+  zh: {
+    subtitle: '更好的价格，更好的稳定性，只需要将模型基址替换为：',
+    providers: '支持众多的大模型供应商',
+  },
+};
+
+const ACTION_BUTTONS = [
+  {
+    key: 'get-started',
+    href: PRIMARY_ACTION_LINK,
+    icon: IconPlay,
+    labels: {
+      en: 'Get Started',
+      zh: '立即开始',
+    },
+    buttonProps: {
+      theme: 'solid',
+      type: 'primary',
+      className: '!rounded-3xl px-8 py-2',
+    },
+  },
+  {
+    key: 'docs',
+    href: DOCS_LINK,
+    icon: IconFile,
+    labels: {
+      en: 'Documentation',
+      zh: '查看文档',
+    },
+  },
+  {
+    key: 'github',
+    href: GITHUB_LINK,
+    icon: IconGithubLogo,
+    labels: {
+      en: 'GitHub',
+      zh: 'GitHub',
+    },
+  },
+];
+
+const PROVIDER_ICONS = [
+  { key: 'moonshot', Component: Moonshot },
+  { key: 'openai', Component: OpenAI },
+  { key: 'xai', Component: XAI },
+  { key: 'zhipu', Component: Zhipu.Color },
+  { key: 'volcengine', Component: Volcengine.Color },
+  { key: 'cohere', Component: Cohere.Color },
+  { key: 'claude', Component: Claude.Color },
+  { key: 'gemini', Component: Gemini.Color },
+  { key: 'suno', Component: Suno },
+  { key: 'minimax', Component: Minimax.Color },
+  { key: 'wenxin', Component: Wenxin.Color },
+  { key: 'spark', Component: Spark.Color },
+  { key: 'qingyan', Component: Qingyan.Color },
+  { key: 'deepseek', Component: DeepSeek.Color },
+  { key: 'qwen', Component: Qwen.Color },
+  { key: 'midjourney', Component: Midjourney },
+  { key: 'grok', Component: Grok },
+  { key: 'azureai', Component: AzureAI.Color },
+  { key: 'hunyuan', Component: Hunyuan.Color },
+  { key: 'xinference', Component: Xinference.Color },
+  { key: 'count', custom: true },
+];
+
+const getInitialLanguage = () => {
   if (typeof navigator === 'undefined' || !navigator.language) {
     return 'en';
   }
+
   return navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 };
 
-const useIsMobileView = () => {
-  const getIsMobile = () =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false;
-  const [isMobile, setIsMobile] = useState(getIsMobile);
+const useIsMobile = (breakpoint = 768) => {
+  const query = `(max-width: ${breakpoint - 1}px)`;
+
+  const getMatches = useCallback(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    return window.matchMedia(query).matches;
+  }, [query]);
+
+  const [isMobile, setIsMobile] = useState(getMatches);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(getIsMobile());
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(query);
+    const listener = (event) => setIsMobile(event.matches);
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', listener);
+    } else {
+      mediaQuery.addListener(listener);
+    }
+
+    setIsMobile(mediaQuery.matches);
+
+    return () => {
+      if (mediaQuery.removeEventListener) {
+        mediaQuery.removeEventListener('change', listener);
+      } else {
+        mediaQuery.removeListener(listener);
+      }
+    };
+  }, [query]);
 
   return isMobile;
 };
 
 const Home = () => {
-  const [language, setLanguage] = useState(resolveInitialLanguage);
-  const isChinese = language === 'zh';
+  const [language, setLanguage] = useState(getInitialLanguage);
   const [endpointIndex, setEndpointIndex] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
-  const isMobile = useIsMobileView();
 
-  const serverAddress = useMemo(() => {
+  const isChinese = language === 'zh';
+  const isMobile = useIsMobile();
+  const copyMessages = COPY_MESSAGES[language];
+  const textContent = TEXT_CONTENT[language];
+
+  const baseUrl = useMemo(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return window.location.origin;
     }
-    return 'https://api.example.com';
+
+    return FALLBACK_BASE_URL;
   }, []);
 
   const endpointItems = useMemo(
@@ -117,8 +217,9 @@ const Home = () => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setEndpointIndex((prev) => (prev + 1) % endpointItems.length);
-    }, 3000);
+      setEndpointIndex((previous) => (previous + 1) % endpointItems.length);
+    }, ROTATION_INTERVAL);
+
     return () => clearInterval(timer);
   }, [endpointItems.length]);
 
@@ -126,18 +227,22 @@ const Home = () => {
     if (!copyStatus) {
       return undefined;
     }
-    const timer = setTimeout(() => setCopyStatus(''), 1800);
-    return () => clearTimeout(timer);
+
+    const timeout = setTimeout(
+      () => setCopyStatus(''),
+      COPY_STATUS_RESET_DELAY,
+    );
+
+    return () => clearTimeout(timeout);
   }, [copyStatus]);
 
-  const handleCopyBaseURL = async () => {
-    const text = serverAddress;
+  const handleCopy = useCallback(async () => {
     try {
       if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(baseUrl);
       } else if (typeof document !== 'undefined') {
         const textarea = document.createElement('textarea');
-        textarea.value = text;
+        textarea.value = baseUrl;
         textarea.style.position = 'fixed';
         textarea.style.opacity = '0';
         document.body.appendChild(textarea);
@@ -148,22 +253,25 @@ const Home = () => {
       } else {
         throw new Error('Clipboard API unavailable');
       }
-      setCopyStatus(isChinese ? '已复制到剪贴板' : 'Copied to clipboard');
+
+      setCopyStatus(copyMessages.success);
     } catch (error) {
       console.error('Copy failed', error);
-      setCopyStatus(isChinese ? '复制失败，请重试' : 'Failed to copy');
+      setCopyStatus(copyMessages.error);
     }
-  };
+  }, [baseUrl, copyMessages.error, copyMessages.success]);
 
   const toggleLanguage = () => {
-    setLanguage((prev) => (prev === 'zh' ? 'en' : 'zh'));
+    setLanguage((current) => (current === 'zh' ? 'en' : 'zh'));
   };
+
+  const providerIconSize = isMobile ? 32 : 40;
 
   return (
     <div className='w-full overflow-x-hidden'>
-      <div className='w-full border-b border-semi-color-border min-h-[520px] md:min-h-[600px] lg:min-h-[700px] relative overflow-x-hidden'>
-        <div className='blur-ball blur-ball-indigo' />
-        <div className='blur-ball blur-ball-teal' />
+      <section className='relative min-h-[520px] border-b border-slate-200/60 md:min-h-[600px] lg:min-h-[700px] dark:border-slate-700/60'>
+        <div className='blur-ball blur-ball-indigo' aria-hidden='true' />
+        <div className='blur-ball blur-ball-teal' aria-hidden='true' />
 
         <div className='flex justify-end px-4 pt-8 md:pt-10 lg:pt-12'>
           <Button
@@ -175,12 +283,10 @@ const Home = () => {
           </Button>
         </div>
 
-        <div className='flex items-center justify-center h-full px-4 pb-16 md:pb-20 lg:pb-24'>
-          <div className='flex flex-col items-center justify-center text-center max-w-4xl mx-auto mt-6 md:mt-10'>
-            <div className='flex flex-col items-center justify-center mb-6 md:mb-8'>
-              <h1
-                className={`text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold text-semi-color-text-0 leading-tight ${isChinese ? 'tracking-wide md:tracking-wider' : ''}`}
-              >
+        <div className='flex items-center justify-center px-4 pb-16 md:pb-20 lg:pb-24'>
+          <div className='mx-auto mt-6 flex w-full max-w-4xl flex-col items-center text-center md:mt-10'>
+            <div className='flex flex-col items-center justify-center gap-4 md:gap-6'>
+              <h1 className='text-4xl font-bold leading-tight text-slate-900 dark:text-slate-100 md:text-5xl lg:text-6xl xl:text-7xl'>
                 {isChinese ? (
                   <>
                     统一的
@@ -195,15 +301,13 @@ const Home = () => {
                   </>
                 )}
               </h1>
-              <p className='text-base md:text-lg lg:text-xl text-semi-color-text-1 mt-4 md:mt-6 max-w-xl'>
-                {isChinese
-                  ? '更好的价格，更好的稳定性，只需要将模型基址替换为：'
-                  : 'Better pricing and stability—simply replace your model base URL with:'}
+              <p className='max-w-xl text-base text-slate-600 md:text-lg lg:text-xl dark:text-slate-300'>
+                {textContent.subtitle}
               </p>
-              <div className='flex flex-col md:flex-row items-center justify-center gap-4 w-full mt-4 md:mt-6 max-w-md'>
+              <div className='mt-4 flex w-full max-w-md flex-col items-center justify-center gap-3 md:mt-6 md:flex-row'>
                 <Input
                   readOnly
-                  value={serverAddress}
+                  value={baseUrl}
                   className='flex-1 !rounded-full'
                   size={isMobile ? 'default' : 'large'}
                   suffix={
@@ -222,7 +326,7 @@ const Home = () => {
                       </ScrollList>
                       <Button
                         type='primary'
-                        onClick={handleCopyBaseURL}
+                        onClick={handleCopy}
                         icon={<IconCopy />}
                         className='!rounded-full'
                       />
@@ -230,120 +334,61 @@ const Home = () => {
                   }
                 />
                 {copyStatus && (
-                  <span className='text-xs text-semi-color-text-2'>{copyStatus}</span>
+                  <span className='text-xs text-slate-500 dark:text-slate-300'>
+                    {copyStatus}
+                  </span>
                 )}
               </div>
             </div>
 
-            <div className='flex flex-row gap-4 justify-center items-center flex-wrap'>
-              <Button
-                theme='solid'
-                type='primary'
-                size={isMobile ? 'default' : 'large'}
-                className='!rounded-3xl px-8 py-2'
-                icon={<IconPlay />}
-                onClick={() => window.open(PRIMARY_ACTION_LINK, '_blank', 'noopener,noreferrer')}
-              >
-                {isChinese ? '立即开始' : 'Get Started'}
-              </Button>
-              <Button
-                size={isMobile ? 'default' : 'large'}
-                className='flex items-center !rounded-3xl px-6 py-2'
-                icon={<IconFile />}
-                onClick={() => window.open(DOCS_LINK, '_blank', 'noopener,noreferrer')}
-              >
-                {isChinese ? '查看文档' : 'Documentation'}
-              </Button>
-              <Button
-                size={isMobile ? 'default' : 'large'}
-                className='flex items-center !rounded-3xl px-6 py-2'
-                icon={<IconGithubLogo />}
-                onClick={() => window.open(GITHUB_LINK, '_blank', 'noopener,noreferrer')}
-              >
-                GitHub
-              </Button>
+            <div className='mt-8 flex flex-wrap items-center justify-center gap-3 md:mt-12 md:gap-4'>
+              {ACTION_BUTTONS.map(
+                ({ key, href, icon: ActionIcon, labels, buttonProps = {} }) => (
+                  <Button
+                    key={key}
+                    size={isMobile ? 'default' : 'large'}
+                    className={`flex items-center !rounded-3xl px-6 py-2 ${
+                      buttonProps.className ?? ''
+                    }`}
+                    icon={<ActionIcon />}
+                    theme={buttonProps.theme}
+                    type={buttonProps.type}
+                    onClick={() =>
+                      window.open(href, '_blank', 'noopener,noreferrer')
+                    }
+                  >
+                    {labels[language]}
+                  </Button>
+                ),
+              )}
             </div>
 
-            <div className='mt-12 md:mt-16 lg:mt-20 w-full'>
-              <div className='flex items-center mb-6 md:mb-8 justify-center'>
-                <Text
-                  type='tertiary'
-                  className='text-lg md:text-xl lg:text-2xl font-light'
-                >
-                  {isChinese ? '支持众多的大模型供应商' : 'Supports a wide range of AI providers'}
+            <div className='mt-12 w-full md:mt-16 lg:mt-20'>
+              <div className='mb-6 flex justify-center md:mb-8'>
+                <Text className='text-lg font-light text-slate-500 md:text-xl lg:text-2xl dark:text-slate-300'>
+                  {textContent.providers}
                 </Text>
               </div>
-              <div className='flex flex-wrap items-center justify-center gap-3 sm:gap-4 md:gap-6 lg:gap-8 max-w-5xl mx-auto px-4'>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Moonshot size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <OpenAI size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <XAI size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Zhipu.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Volcengine.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Cohere.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Claude.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Gemini.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Suno size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Minimax.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Wenxin.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Spark.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Qingyan.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <DeepSeek.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Qwen.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Midjourney size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Grok size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <AzureAI.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Hunyuan.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Xinference.Color size={40} />
-                </div>
-                <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                  <Text className='!text-lg sm:!text-xl md:!text-2xl lg:!text-3xl font-bold'>
-                    30+
-                  </Text>
-                </div>
+              <div className='mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-3 px-4 sm:gap-4 md:gap-6 lg:gap-8'>
+                {PROVIDER_ICONS.map(({ key, Component, custom }) => (
+                  <div
+                    key={key}
+                    className='flex h-12 w-12 items-center justify-center text-slate-700 sm:h-12 sm:w-12 md:h-14 md:w-14 lg:h-16 lg:w-16 dark:text-slate-200'
+                  >
+                    {custom ? (
+                      <Text className='!text-lg font-semibold sm:!text-xl md:!text-2xl lg:!text-3xl'>
+                        30+
+                      </Text>
+                    ) : (
+                      <Component size={providerIconSize} />
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
